@@ -1,6 +1,6 @@
 {
   "name": "antsle-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server for managing an antsle (antMan / edgeLinux) through the antMan REST API",
   "license": "GPL-3.0-or-later",
   "author": "Dave Kopecek",
