@@ -17,4 +17,5 @@ Antlets are the VMs and containers running on it.
 - Do not use antsle_api_request for host shutdown or restart, antMan or edgeLinux upgrades, network config commits, LDAP or ADS storage. Leave those to the user in the antMan UI.
 - If write tools are missing, the server is in read-only mode. Say so rather than working around it.
 - After installing a template, poll antsle_get_template_statuses until it is installed before creating an antlet from it.
+- antsle_delete_backup and antsle_delete_local_backup refuse to delete the most recent backup for each antlet. This check is enforced server-side and cannot be overridden.
 `.trim();

@@ -152,6 +152,8 @@ Set these in `.env` (copy `.env.example`) or as environment variables from your 
 | `antsle_get_system_info` | antMan/OS versions, hardware, memory, ZFS pools | |
 | `antsle_list_services` | Host services | |
 | `antsle_list_backups` / `antsle_list_scheduled_backups` | Backups | |
+| `antsle_delete_backup` | Delete a backup (refuses the most recent per antlet) | yes, destructive |
+| `antsle_delete_local_backup` | Delete the local copy of a backup | yes, destructive |
 | `antsle_api_request` | Raw call to any antMan endpoint (opt-in) | depends |
 
 Tools that change things are marked with MCP `destructiveHint` / `readOnlyHint` annotations, so clients can ask before running them.

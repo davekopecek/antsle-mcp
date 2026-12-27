@@ -17,6 +17,8 @@ const WRITE_TOOLS = [
   "antsle_restore_snapshot",
   "antsle_delete_snapshot",
   "antsle_install_template",
+  "antsle_delete_backup",
+  "antsle_delete_local_backup",
 ];
 
 const DESTRUCTIVE_TOOLS = [
@@ -24,6 +26,8 @@ const DESTRUCTIVE_TOOLS = [
   "antsle_delete_antlet",
   "antsle_restore_snapshot",
   "antsle_delete_snapshot",
+  "antsle_delete_backup",
+  "antsle_delete_local_backup",
 ];
 
 describe("tool registration", () => {
@@ -89,7 +93,7 @@ describe("tool calls map onto antMan endpoints", () => {
     ["antsle_get_template_statuses", {}, "GET /api/templates-statuses"],
     ["antsle_list_vlans", {}, "GET /api/network/vlans"],
     ["antsle_list_port_forwards", {}, "GET /api/pf-rules"],
-    ["antsle_list_backups", {}, "GET /api/backups"],
+    ["antsle_list_backups", {}, "GET /api/backups?account=true"],
   ];
 
   it.each(cases)("%s %j -> %s", async (tool, args, expected, body) => {
@@ -221,6 +225,75 @@ describe("antsle_api_request", () => {
 
     const get = await mcp.client.callTool({ name: "antsle_api_request", arguments: { method: "GET", path: "/api/antlets" } });
     expect(get.isError).toBeFalsy();
+    await mcp.close();
+  });
+});
+
+describe("backup delete tools", () => {
+  const BACKUPS = [
+    { id: 100, "antlet-name": "web", created: 1794114946615 },
+    { id: 200, "antlet-name": "web", created: 1794201292866 },
+    { id: 300, "antlet-name": "db", created: 1794114946615 },
+  ];
+
+  it("delete_backup sends DELETE with numeric backup-id", async () => {
+    const api = fakeAntman({ "GET /api/backups?account=true": { body: BACKUPS } });
+    const mcp = await connect();
+    const result = await mcp.client.callTool({ name: "antsle_delete_backup", arguments: { backupId: "100" } });
+    expect(result.isError, text(result)).toBeFalsy();
+    const call = api.apiCalls().find((c) => c.method === "DELETE")!;
+    expect(`${call.method} ${call.path}`).toBe("DELETE /api/backups/delete-backup");
+    expect(call.body).toEqual({ "backup-id": 100 });
+    await mcp.close();
+  });
+
+  it("delete_local_backup sends DELETE with numeric backup-id", async () => {
+    const api = fakeAntman({ "GET /api/backups?account=true": { body: BACKUPS } });
+    const mcp = await connect();
+    const result = await mcp.client.callTool({ name: "antsle_delete_local_backup", arguments: { backupId: "100" } });
+    expect(result.isError, text(result)).toBeFalsy();
+    const call = api.apiCalls().find((c) => c.method === "DELETE")!;
+    expect(`${call.method} ${call.path}`).toBe("DELETE /api/backups/delete-local-copy");
+    expect(call.body).toEqual({ "backup-id": 100 });
+    await mcp.close();
+  });
+
+  it("refuses to delete the most recent backup for an antlet", async () => {
+    const api = fakeAntman({ "GET /api/backups?account=true": { body: BACKUPS } });
+    const mcp = await connect();
+    const result = await mcp.client.callTool({ name: "antsle_delete_backup", arguments: { backupId: "200" } });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/most recent backup/);
+    expect(api.apiCalls().filter((c) => c.method === "DELETE")).toHaveLength(0);
+    await mcp.close();
+  });
+
+  it("refuses to delete the only backup for an antlet", async () => {
+    const api = fakeAntman({ "GET /api/backups?account=true": { body: BACKUPS } });
+    const mcp = await connect();
+    const result = await mcp.client.callTool({ name: "antsle_delete_backup", arguments: { backupId: "300" } });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/only backup/);
+    expect(api.apiCalls().filter((c) => c.method === "DELETE")).toHaveLength(0);
+    await mcp.close();
+  });
+
+  it("delete_local_backup also refuses the most recent backup", async () => {
+    const api = fakeAntman({ "GET /api/backups?account=true": { body: BACKUPS } });
+    const mcp = await connect();
+    const result = await mcp.client.callTool({ name: "antsle_delete_local_backup", arguments: { backupId: "200" } });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/most recent backup/);
+    expect(api.apiCalls().filter((c) => c.method === "DELETE")).toHaveLength(0);
+    await mcp.close();
+  });
+
+  it("refuses when backup list fetch fails", async () => {
+    fakeAntman({ "GET /api/backups?account=true": { status: 500, body: { error: "internal" } } });
+    const mcp = await connect();
+    const result = await mcp.client.callTool({ name: "antsle_delete_backup", arguments: { backupId: "any" } });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/Cannot verify backup safety/);
     await mcp.close();
   });
 });
